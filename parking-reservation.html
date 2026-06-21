@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parking Reservation</title>
+  <style>
+    /* ── Reset & base ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.75rem;
+      margin-bottom: 2rem;
+      color: #2c3e50;
+      letter-spacing: -0.01em;
+    }
+
+    /* ── Reusable card container ──────────────────────────────────── */
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      max-width: 520px;
+      margin: 0 auto 1.5rem;
+    }
+
+    .card h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #34495e;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 1.1rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 2px solid #f0f2f5;
+    }
+
+    /* ── Form fields ──────────────────────────────────────────────── */
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.4rem;
+    }
+
+    input[type="date"],
+    select {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      border: 1.5px solid #dde1e7;
+      border-radius: 8px;
+      font-size: 1rem;
+      color: #1a1a2e;
+      background: #fff;
+      transition: border-color 0.15s;
+    }
+
+    input[type="date"]:focus,
+    select:focus {
+      outline: none;
+      border-color: #3498db;
+    }
+
+    /* ── Availability indicator ───────────────────────────────────── */
+    #availability {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    /* Default/neutral state (no selection yet) */
+    #availability.state-idle {
+      background: #f8f9fa;
+      color: #999;
+      border: 1.5px solid #e0e0e0;
+    }
+
+    /* Spaces available */
+    #availability.state-open {
+      background: #eafaf1;
+      color: #1e8449;
+      border: 1.5px solid #a9dfbf;
+    }
+
+    /* Fully booked */
+    #availability.state-full {
+      background: #fdf3f3;
+      color: #c0392b;
+      border: 1.5px solid #f1948a;
+    }
+
+    /* ── Reserve button ───────────────────────────────────────────── */
+    #reserve-btn {
+      width: 100%;
+      padding: 0.75rem;
+      background: #3498db;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    #reserve-btn:hover:not(:disabled) { background: #2980b9; }
+    #reserve-btn:active:not(:disabled) { transform: scale(0.98); }
+
+    #reserve-btn:disabled {
+      background: #bdc3c7;
+      cursor: not-allowed;
+    }
+
+    /* ── Flash notification bar ───────────────────────────────────── */
+    #flash {
+      max-width: 520px;
+      margin: 0 auto 1rem;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-align: center;
+      display: none; /* shown briefly by showFlash() */
+    }
+
+    #flash.flash-success {
+      background: #eafaf1;
+      color: #1e8449;
+      border: 1px solid #a9dfbf;
+    }
+
+    #flash.flash-error {
+      background: #fdf3f3;
+      color: #c0392b;
+      border: 1px solid #f1948a;
+    }
+
+    /* ── Bookings list ────────────────────────────────────────────── */
+    #bookings-list {
+      list-style: none;
+    }
+
+    #bookings-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid #f0f2f5;
+      gap: 0.75rem;
+    }
+
+    #bookings-list li:last-child { border-bottom: none; }
+
+    .booking-date {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #2c3e50;
+    }
+
+    .booking-slot {
+      font-size: 0.83rem;
+      color: #7f8c8d;
+      margin-top: 0.1rem;
+    }
+
+    /* ── Cancel button ────────────────────────────────────────────── */
+    .cancel-btn {
+      flex-shrink: 0;
+      padding: 0.35rem 0.8rem;
+      background: white;
+      color: #c0392b;
+      border: 1.5px solid #c0392b;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .cancel-btn:hover {
+      background: #c0392b;
+      color: white;
+    }
+
+    /* ── Empty bookings placeholder ───────────────────────────────── */
+    .no-bookings {
+      text-align: center;
+      color: #bdc3c7;
+      font-size: 0.9rem;
+      padding: 1rem 0;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Parking Reservation</h1>
+
+  <!-- Brief feedback message shown after reserve / cancel actions -->
+  <div id="flash"></div>
+
+  <!-- ── Card 1: Reservation form ──────────────────────────────────── -->
+  <div class="card">
+    <h2>Make a Reservation</h2>
+
+    <div class="form-group">
+      <label for="date-input">Date</label>
+      <input type="date" id="date-input">
+    </div>
+
+    <div class="form-group">
+      <label for="slot-select">Time Slot</label>
+      <select id="slot-select">
+        <option value="">— select a time slot —</option>
+        <option value="8:00 AM – 10:00 AM">8:00 AM – 10:00 AM</option>
+        <option value="10:00 AM – 12:00 PM">10:00 AM – 12:00 PM</option>
+        <option value="12:00 PM – 2:00 PM">12:00 PM – 2:00 PM</option>
+        <option value="2:00 PM – 4:00 PM">2:00 PM – 4:00 PM</option>
+        <option value="4:00 PM – 6:00 PM">4:00 PM – 6:00 PM</option>
+        <option value="6:00 PM – 8:00 PM">6:00 PM – 8:00 PM</option>
+      </select>
+    </div>
+
+    <!-- Shows remaining spaces; updated live whenever date/slot changes -->
+    <div id="availability" class="state-idle">
+      Select a date and time slot to see availability.
+    </div>
+
+    <button id="reserve-btn" disabled>Reserve a Space</button>
+  </div>
+
+  <!-- ── Card 2: List of the user's bookings ───────────────────────── -->
+  <div class="card">
+    <h2>My Bookings</h2>
+    <ul id="bookings-list">
+      <!-- Rows are injected by renderBookings() -->
+    </ul>
+  </div>
+
+  <script>
+    // ── Config ─────────────────────────────────────────────────────
+    const TOTAL_SPACES = 40;
+    const STORAGE_KEY  = 'parkingReservations';
+
+    // ── DOM refs ───────────────────────────────────────────────────
+    const dateInput    = document.getElementById('date-input');
+    const slotSelect   = document.getElementById('slot-select');
+    const availDisplay = document.getElementById('availability');
+    const reserveBtn   = document.getElementById('reserve-btn');
+    const bookingsList = document.getElementById('bookings-list');
+    const flashEl      = document.getElementById('flash');
+
+    // ── Seed today's date in the date picker ───────────────────────
+    // toISOString gives "YYYY-MM-DDTHH:mm:ssZ"; we only want the date part.
+    const todayStr = new Date().toISOString().split('T')[0];
+    dateInput.min   = todayStr;
+    dateInput.value = todayStr;
+
+    // ── localStorage helpers ───────────────────────────────────────
+
+    // Returns the full bookings array from storage (empty array if none).
+    function loadBookings() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch {
+        return []; // malformed data — start fresh
+      }
+    }
+
+    // Writes the bookings array back to storage.
+    function saveBookings(bookings) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings));
+    }
+
+    // ── Availability helpers ───────────────────────────────────────
+
+    // Counts how many bookings already exist for a specific date + slot.
+    function countBooked(date, slot) {
+      return loadBookings().filter(b => b.date === date && b.slot === slot).length;
+    }
+
+    // Returns the number of free spaces (0 = fully booked).
+    function spacesLeft(date, slot) {
+      return TOTAL_SPACES - countBooked(date, slot);
+    }
+
+    // ── UI update functions ────────────────────────────────────────
+
+    // Refreshes the availability badge and enables/disables the button.
+    // Called whenever the date or slot selection changes.
+    function updateAvailability() {
+      const date = dateInput.value;
+      const slot = slotSelect.value;
+
+      if (!date || !slot) {
+        availDisplay.textContent = 'Select a date and time slot to see availability.';
+        availDisplay.className   = 'state-idle';
+        reserveBtn.disabled      = true;
+        return;
+      }
+
+      const left = spacesLeft(date, slot);
+
+      if (left <= 0) {
+        availDisplay.textContent = 'Fully booked — no spaces available for this slot.';
+        availDisplay.className   = 'state-full';
+        reserveBtn.disabled      = true;
+      } else {
+        availDisplay.textContent = `${left} of ${TOTAL_SPACES} spaces available.`;
+        availDisplay.className   = 'state-open';
+        reserveBtn.disabled      = false;
+      }
+    }
+
+    // Rebuilds the "My Bookings" list from storage.
+    function renderBookings() {
+      const bookings = loadBookings();
+      bookingsList.innerHTML = '';
+
+      if (bookings.length === 0) {
+        bookingsList.innerHTML = '<li class="no-bookings">No bookings yet.</li>';
+        return;
+      }
+
+      // Sort chronologically so the list is easy to read.
+      bookings
+        .slice()
+        .sort((a, b) => a.date.localeCompare(b.date) || a.slot.localeCompare(b.slot))
+        .forEach(booking => {
+          // Parse "YYYY-MM-DD" at noon local time to avoid timezone off-by-one.
+          const dateLabel = new Date(booking.date + 'T12:00:00').toLocaleDateString(
+            'en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }
+          );
+
+          const li = document.createElement('li');
+          li.innerHTML = `
+            <div>
+              <div class="booking-date">${dateLabel}</div>
+              <div class="booking-slot">${booking.slot}</div>
+            </div>
+            <button class="cancel-btn" data-id="${booking.id}">Cancel</button>
+          `;
+          bookingsList.appendChild(li);
+        });
+    }
+
+    // Shows a temporary status message at the top of the page.
+    function showFlash(message, type) {
+      flashEl.textContent = message;
+      flashEl.className   = 'flash-' + type;
+      flashEl.style.display = 'block';
+      clearTimeout(flashEl._timer);
+      flashEl._timer = setTimeout(() => { flashEl.style.display = 'none'; }, 3000);
+    }
+
+    // ── User actions ───────────────────────────────────────────────
+
+    // Reserve button handler: validates, creates a booking, saves it.
+    function reserve() {
+      const date = dateInput.value;
+      const slot = slotSelect.value;
+      if (!date || !slot) return;
+
+      // Re-check in case someone else booked the last spot since page load.
+      if (spacesLeft(date, slot) <= 0) {
+        showFlash('That slot just filled up — please choose another.', 'error');
+        updateAvailability();
+        return;
+      }
+
+      const booking = {
+        // Unique ID: timestamp in base-36 + random suffix (collision-resistant enough for local use)
+        id:       Date.now().toString(36) + Math.random().toString(36).slice(2),
+        date:     date,
+        slot:     slot,
+        bookedAt: new Date().toISOString(),
+      };
+
+      const bookings = loadBookings();
+      bookings.push(booking);
+      saveBookings(bookings);
+
+      showFlash('Your space has been reserved!', 'success');
+      updateAvailability();
+      renderBookings();
+    }
+
+    // Cancel handler: removes the matching booking by ID.
+    function cancelBooking(id) {
+      const updated = loadBookings().filter(b => b.id !== id);
+      saveBookings(updated);
+
+      showFlash('Booking cancelled.', 'success');
+      updateAvailability(); // space count may have changed
+      renderBookings();
+    }
+
+    // ── Event listeners ────────────────────────────────────────────
+
+    dateInput.addEventListener('change', updateAvailability);
+    slotSelect.addEventListener('change', updateAvailability);
+    reserveBtn.addEventListener('click', reserve);
+
+    // Use event delegation so cancel buttons work even after list re-renders.
+    bookingsList.addEventListener('click', e => {
+      if (e.target.classList.contains('cancel-btn')) {
+        cancelBooking(e.target.dataset.id);
+      }
+    });
+
+    // ── Init ───────────────────────────────────────────────────────
+    // Render whatever's in localStorage and check today's availability.
+    renderBookings();
+    updateAvailability();
+  </script>
+
+</body>
+</html>
